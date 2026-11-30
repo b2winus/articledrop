@@ -21,7 +21,12 @@ const en = {
 	"cmd.refetch": "Re-fetch content of current article",
 	"cmd.index": "Create or open article index",
 	"cmd.copyCitation": "Copy citation of current article",
-	"ribbon": "Save article",
+	"ribbon": "Articledrop: add a source",
+	"menu.article": "Save web article from URL",
+	"menu.clipboard": "Save article from clipboard URL",
+	"menu.paper": "Search scholarly papers",
+	"menu.paperId": "Save paper by DOI or arXiv ID",
+	"menu.index": "Open research index",
 
 	// save modal
 	"modal.title": "Save article",
@@ -230,7 +235,12 @@ const ko: Record<keyof typeof en, string> = {
 	"cmd.refetch": "현재 아티클 본문 다시 가져오기",
 	"cmd.index": "아티클 목록 만들기/열기",
 	"cmd.copyCitation": "현재 아티클 인용문 복사",
-	"ribbon": "아티클 저장",
+	"ribbon": "Articledrop: 자료 추가",
+	"menu.article": "URL로 웹 아티클 저장",
+	"menu.clipboard": "클립보드 URL로 아티클 저장",
+	"menu.paper": "학술 논문 검색",
+	"menu.paperId": "DOI·arXiv ID로 논문 저장",
+	"menu.index": "자료 목록 열기",
 
 	"modal.title": "아티클 저장",
 	"modal.url": "URL",

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1
+- One ribbon icon instead of two. Clicking it opens a menu: save a web article from a URL or the clipboard, search scholarly papers, save a paper by DOI or arXiv ID, or open the research index.
+
 ## 0.5.0
 - **Obsidian Web Clipper integration.** New notes in the Clipper's folder (`Clippings` by default) are turned into Articledrop notes: the clipped text is kept as the body, Clipper properties are mapped (`source`, `author` wikilinks, `published`, `created`, `description`, `tags`), missing details are filled from the page, citation/status/rating/memo/quote sections are added, and the note is moved into the Articledrop folder. Pages with a DOI become paper notes.
 - Setting *When a clip arrives*: ask (tags, project, status, rating, folder), organize automatically, or do nothing. Only fresh clips made on this device while Obsidian is in front are picked up, so synced notes are not processed twice.
