@@ -1,4 +1,4 @@
-import { Editor, MarkdownFileInfo, MarkdownView, Notice, Plugin, TFile, TFolder, getAllTags, normalizePath, parseYaml, stringifyYaml } from "obsidian";
+import { Editor, MarkdownFileInfo, MarkdownView, Menu, Notice, Plugin, TFile, TFolder, getAllTags, normalizePath, parseYaml, stringifyYaml } from "obsidian";
 import { isClip, parseClip, splitFrontmatter } from "./clipper";
 import { fetchArticle } from "./fetcher";
 import { findUrls, isHttpUrl, normalizeUrl } from "./extract";
@@ -26,7 +26,8 @@ export default class ArticledropPlugin extends Plugin {
 		await this.loadSettings();
 		this.addSettingTab(new ArticledropSettingTab(this.app, this));
 
-		this.addRibbonIcon("newspaper", t("ribbon"), () => this.openSaveModal());
+		// One ribbon icon; clicking it offers every way to add a source.
+		this.addRibbonIcon("newspaper", t("ribbon"), (evt) => this.openRibbonMenu(evt));
 
 		this.addCommand({ id: "save-url", name: t("cmd.save"), callback: () => this.openSaveModal() });
 		this.addCommand({ id: "save-clipboard", name: t("cmd.clipboard"), callback: () => this.saveFromClipboard() });
@@ -102,7 +103,6 @@ export default class ArticledropPlugin extends Plugin {
 		});
 
 		// Papers
-		this.addRibbonIcon("graduation-cap", t("cmd.searchPapers"), () => this.openPaperSearch());
 		this.addCommand({ id: "search-papers", name: t("cmd.searchPapers"), callback: () => this.openPaperSearch() });
 		this.addCommand({
 			id: "save-paper-by-id",
@@ -173,6 +173,19 @@ export default class ArticledropPlugin extends Plugin {
 				})
 			);
 		});
+	}
+
+	private openRibbonMenu(evt: MouseEvent) {
+		const menu = new Menu();
+		const item = (title: string, icon: string, run: () => void) => menu.addItem((i) => i.setTitle(title).setIcon(icon).onClick(run));
+		item(t("menu.article"), "link", () => this.openSaveModal());
+		item(t("menu.clipboard"), "clipboard-paste", () => void this.saveFromClipboard());
+		menu.addSeparator();
+		item(t("menu.paper"), "graduation-cap", () => this.openPaperSearch());
+		item(t("menu.paperId"), "hash", () => new IdentifierModal(this.app, (v) => void this.savePaperFromInput(v)).open());
+		menu.addSeparator();
+		item(t("menu.index"), "table", () => void this.openIndex());
+		menu.showAtMouseEvent(evt);
 	}
 
 	// -------------------------------------------------------------------------

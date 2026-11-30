@@ -39,7 +39,7 @@ Every save window has a **Folder** field: type a keyword and matching folders in
 
 ## Scholarly papers
 
-- **Search scholarly papers** (graduation-cap ribbon icon) — search by title or keywords and pick a result to save it. Sources:
+- **Search scholarly papers** (from the Articledrop ribbon menu or the command palette) — search by title or keywords and pick a result to save it. Sources:
   - **OpenAlex** (default) — all disciplines, abstracts, citation counts and open-access PDF links. No key needed for light use (about 100 searches a day); a free key from [openalex.org/settings/api](https://openalex.org/settings/api) raises the limit.
   - **Crossref** — the DOI registry; good for exact titles.
   - **arXiv** — preprints.
