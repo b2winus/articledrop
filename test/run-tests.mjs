@@ -393,4 +393,42 @@ test("clip detection and fallbacks", () => {
 	assert.equal(m.stripWikilink("[[a/b/C D]]"), "C D");
 });
 
+console.log("v0.6 books");
+const bookFm = { title: "환대와 공동체", subtitle: "이주민과 함께 사는 교회", author: ["홍길동", "김철수"], translator: [], publisher: "새물결플러스", published: "2023-05-10", isbn: "9791161292001" };
+const bk = m.bookFromFrontmatter(bookFm, "x");
+const enBook = m.bookFromFrontmatter({ title: "Making Room", subtitle: "Recovering Hospitality as a Christian Tradition", author: ["Christine D. Pohl"], publisher: "Eerdmans", published: 1999 }, "x");
+const trBook = m.bookFromFrontmatter({ title: "공동체 안에서 함께 사는 삶", author: "[[디트리히 본회퍼]]", translator: "정현숙", publisher: "복있는사람", published: "2016" }, "x");
+test("book frontmatter", () => {
+	assert.deepEqual(bk.authors, ["홍길동", "김철수"]);
+	assert.equal(bk.year, "2023");
+	assert.equal(enBook.year, "1999");
+	assert.deepEqual(trBook.authors, ["디트리히 본회퍼"]);
+	assert.deepEqual(trBook.translators, ["정현숙"]);
+});
+test("Korean book citations", () => {
+	assert.equal(m.buildBookCitation(bk, "korean"), "홍길동, 김철수, 『환대와 공동체: 이주민과 함께 사는 교회』 (새물결플러스, 2023).");
+	assert.equal(m.buildBookCitation(trBook, "korean"), "디트리히 본회퍼, 『공동체 안에서 함께 사는 삶』, 정현숙 옮김 (복있는사람, 2016).");
+	assert.equal(m.buildBookCitation(enBook, "korean"), "Christine D. Pohl, *Making Room: Recovering Hospitality as a Christian Tradition* (Eerdmans, 1999).");
+});
+test("Chicago / SBL / APA / MLA book citations", () => {
+	assert.equal(m.buildBookCitation(enBook, "chicago"), "Pohl, Christine D. *Making Room: Recovering Hospitality as a Christian Tradition.* Eerdmans, 1999.");
+	assert.equal(m.buildBookCitation(enBook, "sbl"), m.buildBookCitation(enBook, "chicago"));
+	assert.equal(m.buildBookCitation(enBook, "apa"), "Pohl, C. D. (1999). *Making Room: Recovering Hospitality as a Christian Tradition*. Eerdmans.");
+	assert.equal(m.buildBookCitation(enBook, "mla"), "Pohl, Christine D. *Making Room: Recovering Hospitality as a Christian Tradition.* Eerdmans, 1999.");
+	assert.equal(m.buildBookCitation(trBook, "chicago"), "디트리히 본회퍼. *공동체 안에서 함께 사는 삶.* Translated by 정현숙. 복있는사람, 2016.");
+});
+
+console.log("v0.6 clipper highlights");
+test("highlights from ==marks==, cleaned, code skipped", () => {
+	const md = "첫 문단 ==환대는 [낯선 사람](https://x.com)을 맞는 일이다== 그리고 ==**두 번째** 표시==.\n\n```\n==코드 안==\n```\n`==인라인==` ==환대는 낯선 사람을 맞는 일이다==\n\n=== 제목 줄 ===";
+	assert.deepEqual(m.extractHighlights(md), ["환대는 낯선 사람을 맞는 일이다", "두 번째 표시", "환대는 낯선 사람을 맞는 일이다"]);
+	const c = m.parseClip({ source: "https://a.com/x" }, md, "t", "2026-12-02");
+	assert.deepEqual(c.highlights, ["환대는 낯선 사람을 맞는 일이다", "두 번째 표시"]);
+});
+test("highlights property from a custom template", () => {
+	const c = m.parseClip({ source: "https://a.com/x", highlights: ["- ==첫째==", { text: "둘째" }, "첫째"] }, "", "t", "2026-12-02");
+	assert.deepEqual(c.highlights, ["첫째", "둘째"]);
+	assert.deepEqual(m.parseClip({ source: "https://a.com/x" }, "표시 없음", "t", "x").highlights, []);
+});
+
 console.log(`\n${passed} passed${process.exitCode ? ", some failed" : ""}`);

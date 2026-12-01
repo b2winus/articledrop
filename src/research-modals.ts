@@ -121,7 +121,7 @@ export class EntryModal extends Modal {
 export interface SourceItem {
 	file: TFile;
 	title: string;
-	kind: "article" | "paper";
+	kind: "article" | "paper" | "book";
 	byline: string; // authors / site · year
 	status: string;
 	rating: number;
@@ -146,7 +146,7 @@ export class SourcePickerModal extends FuzzySuggestModal<SourceItem> {
 		const s = match.item;
 		el.addClass("articledrop-source-item");
 		const top = el.createDiv({ cls: "articledrop-source-title" });
-		top.createSpan({ text: s.kind === "paper" ? t("kind.paper") : t("kind.article"), cls: "articledrop-badge" });
+		top.createSpan({ text: s.kind === "paper" ? t("kind.paper") : s.kind === "book" ? t("kind.book") : t("kind.article"), cls: "articledrop-badge" });
 		top.appendText(" " + s.title);
 		const sub = [s.byline, s.status, s.rating ? stars(s.rating) : ""].filter(Boolean).join(" · ");
 		if (sub) el.createDiv({ text: sub, cls: "articledrop-result-meta" });

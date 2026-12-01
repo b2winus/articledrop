@@ -1,0 +1,45 @@
+name: Release Obsidian plugin
+
+# When manifest.json on main has a version with no release yet,
+# build and publish a release for it (tag = version, with main.js, manifest.json, styles.css).
+on:
+  push:
+    branches: [main]
+    paths: [manifest.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read version
+        id: v
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$version" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $version already exists — nothing to do."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.exists != 'true'
+        with:
+          node-version: "22.x"
+      - if: steps.v.outputs.exists != 'true'
+        run: npm ci
+      - if: steps.v.outputs.exists != 'true'
+        run: npm run build
+      - name: Create release
+        if: steps.v.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${{ steps.v.outputs.version }}"
+          gh release create "$version" --title="$version" --target "$GITHUB_SHA" --notes-file <(awk "/^## $version\$/{f=1;next} /^## /{f=0} f" CHANGELOG.md) \
+            main.js manifest.json styles.css

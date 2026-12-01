@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0
+- **Cite books too.** Bookdrop book notes appear in *Insert citation*, *Insert bibliography* and *Copy citation*, formatted as books in every style (Korean 『제목』 with translator and publisher, Chicago/SBL, APA, MLA). Uses Bookdrop's API to tell book notes apart; without Bookdrop, notes with an ISBN or `#book` tag count as books. Memos and quotes still go only into Articledrop notes. Setting: *Cite Bookdrop books too* (on).
+- **Web Clipper highlights.** Passages marked with the Web Clipper highlighter (`==text==` in the clip, or a `highlights` property from a custom template) are added under Key quotes as separate quotes marked "Web Clipper", when a clip is organized. Setting: *Copy highlights to Key quotes* (on).
+- **Automatic releases.** A GitHub Actions workflow builds and publishes a release whenever the version in `manifest.json` changes on `main`, with this changelog section as the release notes.
+
 ## 0.5.1
 - One ribbon icon instead of two. Clicking it opens a menu: save a web article from a URL or the clipboard, search scholarly papers, save a paper by DOI or arXiv ID, or open the research index.
 
