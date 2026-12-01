@@ -54,6 +54,8 @@ export interface ArticledropSettings {
 	language: "auto" | "ko" | "en";
 	insertMode: InsertMode;
 	clipperMode: ClipperMode;
+	clipperHighlights: boolean;
+	includeBooks: boolean;
 	clipperFolder: string;
 	bibliographyHeading: string;
 

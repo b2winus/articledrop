@@ -27,6 +27,7 @@ Clip a page with the [Obsidian Web Clipper](https://obsidian.md/clipper) browser
 - the clipped text stays as the article body (the Clipper reads the page in your real browser, so it also works for pages that need a login or render with JavaScript);
 - the Clipper's properties (`source`, `author`, `published`, `created`, `description`, `tags`) become Articledrop properties, with missing details (site, image, canonical URL) filled from the page;
 - citation, status, rating, My notes and Key quotes are added, and the note moves into your Articledrop folder;
+- passages you marked with the Web Clipper highlighter (`==text==`, or a `highlights` property) are copied under **Key quotes**, each marked "Web Clipper";
 - if the page is a journal article with a DOI, it becomes a paper note with full scholarly metadata, keeping the clipped text.
 
 Settings → *When a clip arrives*: **Ask** (default — a small window for tags, project, status, rating and folder), **Organize automatically**, or **Do nothing**. Only notes created in the last two minutes while Obsidian is in front are picked up, so clips that arrive later by sync are left alone. *Organize Web Clipper notes* tidies every clip already in the folder, and *Organize current note as an article* works on any note with a `source` or `url` property.
@@ -60,6 +61,7 @@ You can also open the search from outside Obsidian: `obsidian://articledrop?pape
 - **Reading status and rating** — every article and paper has a `status` and an optional 1–5 `rating`, set when saving or later with *Change reading status* / *Rate current article or paper*. Both appear as columns in the index.
 - **Memo and quote window** — *Add memo to a source* and *Add quote to a source* open a small window and append a dated entry under **My notes** / **Key quotes** of the source note (with page or location for quotes). Select text first — in the saved article body or anywhere else — and *Add quote* is prefilled with it. If you run them outside a source note, you pick the source from a list.
 - **Insert citation** — pick a saved source and Articledrop inserts, at the cursor, a footnote `[^1]` whose text is the citation plus a link back to the source note (default), or the citation text, a link, or both.
+- **Books from Bookdrop** — book notes made by [Bookdrop](https://github.com/b2winus/bookdrop) can be cited too: they appear in the citation picker with a *Book* badge and are formatted as books (title, subtitle, authors, translators, publisher, year). Without Bookdrop, any note with an `isbn` property or a `#book` tag counts as a book.
 - **Insert bibliography** — collects every saved source this note links to (including those footnote links) and inserts a sorted **Bibliography** list.
 - Citations are rebuilt from the note's properties in the style currently selected, so changing the style updates what you insert next.
 - **Citation styles** — Korean footnote style, Chicago, **SBL (2nd ed.)**, APA 7, MLA 9. SBL uses `Journal 125.2 (2006): 287–303` for journal articles.
@@ -125,6 +127,10 @@ javascript:location.href='obsidian://articledrop?url='+encodeURIComponent(locati
 ## Network use
 
 Articledrop contacts the web pages whose URLs you give it, and — for papers — the scholarly APIs you search: api.openalex.org, api.crossref.org, export.arxiv.org and open.kci.go.kr (only if you add a KCI key), plus the open-access PDF hosts they point to. Your optional contact email and API keys are sent only to those services. There is no telemetry.
+
+## Releases
+
+Pushing a new `version` in `manifest.json` to `main` builds the plugin and publishes a GitHub release with `main.js`, `manifest.json` and `styles.css`; the matching CHANGELOG section becomes the release notes.
 
 ## Development
 

@@ -539,3 +539,83 @@ export function toBibTeX(p: Paper): string {
 		.join(",\n");
 	return `@${type}{${citeKey(p)},\n${body}\n}`;
 }
+
+// ---------------------------------------------------------------------------
+// Books (Bookdrop book notes)
+// ---------------------------------------------------------------------------
+
+export interface Book {
+	title: string;
+	subtitle: string;
+	authors: string[];
+	translators: string[];
+	publisher: string;
+	year: string;
+	isbn: string;
+}
+
+/** Book data from a Bookdrop note's frontmatter (title, subtitle, author, translator, publisher, published, isbn). */
+export function bookFromFrontmatter(fm: Record<string, unknown>, fallbackTitle: string): Book {
+	const one = (v: unknown): string => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : "");
+	const many = (v: unknown): string[] =>
+		(Array.isArray(v) ? v.map(one) : one(v).split(/\s*[,;·]\s*/))
+			.map((x) => x.replace(/^\[\[(?:[^\]|]*\|)?([^\]]+)\]\]$/, "$1").trim())
+			.filter(Boolean);
+	const year = /(\d{4})/.exec(one(fm.published ?? fm.publishDate ?? fm.year))?.[1] ?? "";
+	return {
+		title: one(fm.title) || fallbackTitle,
+		subtitle: one(fm.subtitle),
+		authors: many(fm.author ?? fm.authors),
+		translators: many(fm.translator ?? fm.translators),
+		publisher: one(fm.publisher),
+		year,
+		isbn: one(fm.isbn),
+	};
+}
+
+function hasHangul(s: string): boolean {
+	return /[\u3131-\uD79D]/.test(s);
+}
+
+export function buildBookCitation(b: Book, style: CitationStyle): string {
+	const authors: PaperAuthor[] = b.authors.map((name) => ({ name }));
+	const full = b.subtitle ? `${b.title}: ${b.subtitle}` : b.title;
+	const tr = b.translators;
+
+	switch (style) {
+		case "korean": {
+			// 홍길동, 『제목: 부제』, 김철수 옮김 (출판사, 2020).
+			const who = b.authors.length > 3 ? `${b.authors[0]} 외 ${b.authors.length - 1}인` : b.authors.join(", ");
+			const korean = hasHangul(b.title);
+			const titled = korean ? `『${full}』` : `*${full}*`;
+			const trans = tr.length ? `, ${tr.join(", ")} 옮김` : "";
+			const pub = [b.publisher, b.year].filter(Boolean).join(", ");
+			return `${[who, titled].filter(Boolean).join(", ")}${trans}${pub ? ` (${pub})` : ""}.`;
+		}
+		case "apa": {
+			const names = authors.map(apaName);
+			const who = joinWith(names, names.length === 2 ? ", & " : " & ");
+			const trans = tr.length ? ` (${tr.join(", ")}, Trans.)` : "";
+			const head = who ? `${endDot(who)} (${b.year || "n.d."}).` : "";
+			return `${head ? `${head} ` : ""}*${full}*${trans}.${b.publisher ? ` ${endDot(b.publisher)}` : ""}${head ? "" : ` (${b.year || "n.d."}).`}`;
+		}
+		case "mla": {
+			let who = "";
+			if (authors.length === 1) who = invertedName(authors[0]);
+			else if (authors.length === 2) who = `${invertedName(authors[0])}, and ${authors[1].name}`;
+			else if (authors.length > 2) who = `${invertedName(authors[0])}, et al`;
+			const rest = [tr.length ? `Translated by ${joinWith(tr, " and ")}` : "", b.publisher, b.year].filter(Boolean).join(", ");
+			return `${who ? `${endDot(who)} ` : ""}*${endDot(full)}*${rest ? ` ${endDot(rest)}` : ""}`;
+		}
+		case "sbl":
+		case "chicago":
+		default: {
+			// Chicago / SBL bibliography: Last, First, and First Last. *Title: Subtitle*. Translated by X. Publisher, Year.
+			const names = authors.map((a, i) => (i === 0 ? invertedName(a) : a.name));
+			const who = authors.length > 10 ? `${names.slice(0, 7).join(", ")}, et al` : names.length === 2 ? `${names[0]}, and ${names[1]}` : joinWith(names, " and ");
+			const trans = tr.length ? ` Translated by ${joinWith(tr, " and ")}.` : "";
+			const pub = [b.publisher, b.year].filter(Boolean).join(", ");
+			return `${who ? `${endDot(who)} ` : ""}*${endDot(full)}*${trans}${pub ? ` ${endDot(pub)}` : ""}`;
+		}
+	}
+}

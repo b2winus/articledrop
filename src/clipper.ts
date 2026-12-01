@@ -19,6 +19,8 @@ export interface ClipData {
 	image: string;
 	tags: string[];
 	body: string;
+	/** Passages marked with the Web Clipper highlighter, in page order, de-duplicated. */
+	highlights: string[];
 }
 
 /** Split a note into its YAML frontmatter source and body. */
@@ -84,5 +86,52 @@ export function parseClip(fm: Record<string, unknown>, body: string, fallbackTit
 		image: text(fm.image ?? fm.cover ?? fm.banner),
 		tags,
 		body: body.replace(/^\s+/, "").replace(/\s+$/, ""),
+		highlights: uniqueTexts([...highlightsFromProperty(fm.highlights), ...extractHighlights(body)]),
 	};
+}
+
+/** Plain text of a highlight: no Markdown links, emphasis or extra spaces. */
+export function cleanHighlight(s: string): string {
+	return s
+		.replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+		.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+		.replace(/\[\[(?:[^\]|]*\|)?([^\]]+)\]\]/g, "$1")
+		.replace(/(\*\*|__|\*|_)(.+?)\1/g, "$2")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+/**
+ * ==highlighted== passages in the clipped Markdown ("Highlight the page content" mode).
+ * Code blocks and inline code are skipped; adjacent marks in one paragraph stay separate.
+ */
+export function extractHighlights(markdown: string): string[] {
+	const withoutCode = markdown.replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, "").replace(/`[^`\n]*`/g, "");
+	const out: string[] = [];
+	const re = /(?<![=\\])==(?![=\s])([^\n]+?)(?<![=\s])==(?!=)/g;
+	let m: RegExpExecArray | null;
+	while ((m = re.exec(withoutCode))) {
+		const text = cleanHighlight(m[1]);
+		if (text) out.push(text);
+	}
+	return out;
+}
+
+/** A `highlights` property written by a custom template: a list of strings, or of objects with `text`. */
+function highlightsFromProperty(v: unknown): string[] {
+	const items: unknown[] = Array.isArray(v) ? (v as unknown[]) : typeof v === "string" && v.trim() ? v.split(/\n{2,}/) : [];
+	return items
+		.map((item) => (typeof item === "string" ? item : item && typeof item === "object" && typeof (item as { text?: unknown }).text === "string" ? (item as { text: string }).text : ""))
+		.map((x) => cleanHighlight(x.replace(/^[-*>]\s*/, "").replace(/^==|==$/g, "")))
+		.filter(Boolean);
+}
+
+function uniqueTexts(list: string[]): string[] {
+	const seen = new Set<string>();
+	return list.filter((x) => {
+		const key = x.toLowerCase();
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
 }

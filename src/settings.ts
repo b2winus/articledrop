@@ -67,6 +67,8 @@ export function defaultSettings(): ArticledropSettings {
 		language: "auto",
 		insertMode: "footnote",
 		clipperMode: "ask",
+		clipperHighlights: true,
+		includeBooks: true,
 		clipperFolder: "Clippings",
 		bibliographyHeading: t("note.bibliography"),
 
@@ -150,6 +152,7 @@ export class ArticledropSettingTab extends PluginSettingTab {
 				options: { ask: t("set.clipperAsk"), auto: t("set.clipperAuto"), off: t("set.clipperOff") },
 			},
 			{ kind: "folder", key: "clipperFolder", name: t("set.clipperFolder"), desc: t("set.clipperFolderDesc") },
+			{ kind: "toggle", key: "clipperHighlights", name: t("set.clipperHighlights"), desc: t("set.clipperHighlightsDesc") },
 
 			{ kind: "heading", name: t("set.papers") },
 			{ kind: "info", name: t("paper.hint") },
@@ -181,6 +184,7 @@ export class ArticledropSettingTab extends PluginSettingTab {
 					"citation-link": t("set.insertCitationLink"),
 				},
 			},
+			{ kind: "toggle", key: "includeBooks", name: t("set.includeBooks"), desc: t("set.includeBooksDesc") },
 			{ kind: "text", key: "bibliographyHeading", name: t("set.bibHeading") },
 
 			{ kind: "heading", name: t("set.index") },

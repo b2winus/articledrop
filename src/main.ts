@@ -8,7 +8,7 @@ import { appendToSection, buildCitation, memoEntry, nextFootnote, quoteEntry, re
 import { EntryKind, EntryModal, RatingModal, SourceItem, SourcePickerModal } from "./research-modals";
 import { ArticledropSettingTab, defaultSettings } from "./settings";
 import type { ArticledropSettings, ExtractedArticle, Paper, PaperSaveOptions, PaperSource, SaveOptions } from "./types";
-import { buildPaperCitation, citeKey, detectIdentifier, firstAuthorFamily, normalizeDoi, parseArxivId, toBibTeX } from "./scholar";
+import { Book, bookFromFrontmatter, buildBookCitation, buildPaperCitation, citeKey, detectIdentifier, firstAuthorFamily, normalizeDoi, parseArxivId, toBibTeX } from "./scholar";
 import { ScholarConfig, downloadPdf, enrichPaper, lookupArxiv, lookupDoi, searchPapers } from "./scholar-api";
 import { IdentifierModal, PaperSaveModal, PaperSearchModal } from "./paper-modals";
 
@@ -69,7 +69,8 @@ export default class ArticledropPlugin extends Plugin {
 			id: "copy-citation",
 			name: t("cmd.copyCitation"),
 			checkCallback: (checking) => {
-				const file = this.activeArticle();
+				const active = this.app.workspace.getActiveFile();
+				const file = this.activeArticle() ?? (active && this.isBookFile(active) ? active : null);
 				if (!file) return false;
 				if (!checking) void this.copyCitation(file);
 				return true;
@@ -602,6 +603,7 @@ export default class ArticledropPlugin extends Plugin {
 				if (paper) {
 					const saved = await this.savePaper(paper, { ...this.paperOptionsFrom(opts), downloadPdf: this.settings.downloadPdf }, file, { quiet: true, keepModal: true });
 					if (saved && block) await this.app.vault.process(saved, (text) => `${text.trimEnd()}\n\n## ${t("note.content")}\n\n${block}\n`);
+					if (saved) await this.addClipHighlights(saved, clip.highlights, clip.saved, flags);
 					if (saved && !flags.quiet) new Notice(t("notice.clipDone", { title: paper.title }));
 					return saved;
 				}
@@ -627,8 +629,23 @@ export default class ArticledropPlugin extends Plugin {
 			textLength: clip.body.length,
 		};
 		const saved = await this.writeArticle(article, opts, file, { quiet: true });
+		await this.addClipHighlights(saved, clip.highlights, clip.saved, flags);
 		if (!flags.quiet) new Notice(t("notice.clipDone", { title: article.title }));
 		return saved;
+	}
+
+	/** Web Clipper highlighter marks → separate blockquotes under Key quotes, each marked as from the Web Clipper. */
+	private async addClipHighlights(file: TFile, highlights: string[], date: string, flags: { quiet?: boolean }) {
+		if (!this.settings.clipperHighlights || !highlights.length) return;
+		await this.app.vault.process(file, (text) => {
+			let out = text;
+			for (const h of highlights) {
+				if (out.includes(`> ${h}\n`)) continue; // already there (organized twice)
+				out = appendToSection(out, t("note.quotes"), quoteEntry(h, "Web Clipper", date), { beforeMarker: CONTENT_START, separate: true });
+			}
+			return out;
+		});
+		if (!flags.quiet) new Notice(t("notice.clipHighlights", { n: highlights.length }));
 	}
 
 	private buildNote(a: ExtractedArticle, opts: SaveOptions): string {
@@ -759,6 +776,7 @@ export default class ArticledropPlugin extends Plugin {
 	/** Citation in the *current* style, rebuilt from the note's properties. */
 	private citationFor(file: TFile): string {
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+		if (this.isBookFile(file)) return buildBookCitation(this.bookOf(file), this.settings.citationStyle);
 		if (fm.type === "paper") return buildPaperCitation(this.paperFromFrontmatter(file), this.settings.citationStyle);
 		if (!fm.url && typeof fm.citation === "string") return fm.citation;
 		return buildCitation(
@@ -797,9 +815,64 @@ export default class ArticledropPlugin extends Plugin {
 		}).open();
 	}
 
+	// -------------------------------------------------------------------------
+	// Books (Bookdrop)
+	// -------------------------------------------------------------------------
+
+	/** Bookdrop's public API (app.plugins.plugins.bookdrop.api, version 1), if Bookdrop is enabled. */
+	private bookdropApi(): { isBookNote: (file: TFile) => boolean } | null {
+		const plugins: unknown = (this.app as unknown as { plugins?: { plugins?: Record<string, unknown> } }).plugins?.plugins;
+		const bookdrop: unknown = plugins && typeof plugins === "object" ? (plugins as Record<string, unknown>).bookdrop : undefined;
+		const api: unknown = bookdrop && typeof bookdrop === "object" ? (bookdrop as { api?: unknown }).api : undefined;
+		if (!api || typeof api !== "object") return null;
+		const { version, isBookNote } = api as { version?: unknown; isBookNote?: unknown };
+		if (version !== 1 || typeof isBookNote !== "function") return null;
+		return { isBookNote: (file: TFile) => (isBookNote as (f: TFile) => unknown)(file) === true };
+	}
+
+	/** A book note: Bookdrop says so, or (without Bookdrop) the note has an ISBN or a #book tag. */
+	private isBookFile(file: TFile): boolean {
+		if (!this.settings.includeBooks) return false;
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+		if (!fm || fm.type === "article" || fm.type === "paper") return false;
+		const api = this.bookdropApi();
+		if (api) return api.isBookNote(file);
+		const cache = this.app.metadataCache.getFileCache(file);
+		const tags = cache ? (getAllTags(cache) ?? []).map((x) => x.toLowerCase()) : [];
+		return (typeof fm.isbn === "string" || typeof fm.isbn === "number") || tags.includes("#book") || tags.includes("#books");
+	}
+
+	private bookFiles(): TFile[] {
+		if (!this.settings.includeBooks) return [];
+		return this.app.vault.getMarkdownFiles().filter((f) => this.isBookFile(f));
+	}
+
+	private bookOf(file: TFile): Book {
+		return bookFromFrontmatter(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}, file.basename);
+	}
+
+	/** Articles, papers and (if enabled) Bookdrop books. */
+	private citableFiles(): TFile[] {
+		const seen = new Set<string>();
+		return [...this.articleFiles(), ...this.bookFiles()].filter((f) => (seen.has(f.path) ? false : (seen.add(f.path), true)));
+	}
+
 	private sourceItems(): SourceItem[] {
-		return this.articleFiles()
+		return this.citableFiles()
 			.map((file): SourceItem => {
+				if (this.isBookFile(file)) {
+					const b = this.bookOf(file);
+					const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+					const who = b.authors.length > 2 ? `${b.authors[0]} +${b.authors.length - 1}` : b.authors.join(", ");
+					return {
+						file,
+						title: b.title,
+						kind: "book",
+						byline: [who, b.publisher, b.year].filter(Boolean).join(" · "),
+						status: typeof fm.status === "string" ? fm.status : "",
+						rating: Number(fm.rating ?? 0) || 0,
+					};
+				}
 				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
 				const paper = fm.type === "paper";
 				const authors = Array.isArray(fm.authors) ? fm.authors.map(String) : [];
@@ -821,7 +894,8 @@ export default class ArticledropPlugin extends Plugin {
 	private withSource(placeholder: string, run: (file: TFile) => void) {
 		const active = this.activeArticle();
 		if (active) return run(active);
-		const items = this.sourceItems();
+		// Memos and quotes go only into Articledrop notes; book notes belong to Bookdrop.
+		const items = this.sourceItems().filter((s) => s.kind !== "book");
 		if (!items.length) return void new Notice(t("notice.noSources"));
 		new SourcePickerModal(this.app, items, placeholder, (s) => run(s.file)).open();
 	}
@@ -882,7 +956,7 @@ export default class ArticledropPlugin extends Plugin {
 		const path = view.file?.path;
 		if (!path) return;
 		const targets = Object.keys(this.app.metadataCache.resolvedLinks[path] ?? {});
-		const sources = new Set(this.articleFiles().map((f) => f.path));
+		const sources = new Set(this.citableFiles().map((f) => f.path));
 		const files = targets
 			.filter((p) => sources.has(p))
 			.map((p) => this.app.vault.getAbstractFileByPath(p))
